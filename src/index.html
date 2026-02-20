@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chopped Meat – Video Editor</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ═══════ TOP BAR ═══════ -->
+<div class="topbar">
+  <div class="logo-area">
+    <svg class="logo-icon" viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="8" fill="#e53935"/><path d="M8 10h4v12H8zM14 8h4v16h-4zM20 12h4v8h-4z" fill="#fff" opacity="0.9"/></svg>
+    <span class="logo-text">CHOPPED MEAT</span>
+    <span class="logo-sub">VIDEO EDITOR</span>
+  </div>
+  <div class="topbar-actions">
+    <button class="btn" onclick="undoAction()" title="Strg+Z">↩ Undo</button>
+    <button class="btn" onclick="redoAction()" title="Strg+Shift+Z">↪ Redo</button>
+    <div class="sep"></div>
+    <button class="btn primary" onclick="openExportModal()">⬇ Exportieren (MP4)</button>
+  </div>
+</div>
+
+<!-- ═══════ MAIN LAYOUT ═══════ -->
+<div class="main-layout">
+
+  <!-- ─── LEFT: Media Pool ─── -->
+  <div class="panel-left">
+    <div class="panel-header">
+      Medien-Pool
+      <button class="btn small" id="addFilesBtn" onclick="importFiles()">+ Hinzufügen</button>
+    </div>
+    <div class="media-pool" id="mediaPool">
+      <div class="drop-zone" id="dropZone" onclick="importFiles()">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <div class="drop-zone-text">Dateien hier ablegen</div>
+        <div class="drop-zone-sub">oder klicken zum Auswählen</div>
+      </div>
+      <div id="mediaList"></div>
+    </div>
+  </div>
+
+  <!-- ─── CENTER ─── -->
+  <div class="center-area">
+    <!-- Preview -->
+    <div class="preview-container" id="previewContainer">
+      <video class="preview-video" id="previewVideo" playsinline></video>
+      <audio id="previewAudio" preload="auto"></audio>
+      <div class="preview-placeholder" id="previewPlaceholder">
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <span>Kein Video geladen</span>
+      </div>
+      <div class="preview-controls" id="previewControls" style="display:none">
+        <button class="ctrl-btn" onclick="jumpToStart()" title="Zum Anfang (Home)">⏮</button>
+        <button class="ctrl-btn play-btn" id="playBtn" onclick="togglePlayback()">▶</button>
+        <button class="ctrl-btn" onclick="jumpToEnd()" title="Zum Ende (End)">⏭</button>
+        <span class="preview-time" id="timeDisplay">00:00.00 / 00:00.00</span>
+        <div class="progress-bar" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="volume-control">
+          <span class="vol-icon" id="volIcon" onclick="toggleMute()">🔊</span>
+          <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" value="100" oninput="setVolume(this.value)">
+        </div>
+      </div>
+    </div>
+
+    <!-- Timeline -->
+    <div class="timeline-area">
+      <div class="timeline-toolbar">
+        <button class="btn small" onclick="addTrack('video')">🎬 Video-Spur</button>
+        <button class="btn small" onclick="addTrack('audio')">🎵 Audio-Spur</button>
+        <button class="btn small" onclick="addTrack('overlay')">🖼 Overlay-Spur</button>
+        <div class="sep"></div>
+        <button class="btn small" onclick="jumpToStart()" title="Zum Anfang">⏮</button>
+        <button class="btn small" onclick="jumpToEnd()" title="Zum Ende">⏭</button>
+        <div class="sep"></div>
+        <button class="btn small" onclick="fitTimeline()" title="Gesamte Timeline anzeigen (F)">⇔ Einpassen</button>
+        <div class="zoom-control">
+          <button class="btn small" onclick="zoomTimeline(-1)">−</button>
+          <span class="zoom-label" id="zoomLabel">100 px/s</span>
+          <input type="range" class="zoom-slider" id="zoomSlider" min="1" max="500" value="100" oninput="setZoom(this.value)">
+          <button class="btn small" onclick="zoomTimeline(1)">+</button>
+        </div>
+      </div>
+
+      <div class="timeline-scroll" id="timelineScroll">
+        <div class="time-ruler" id="timeRuler"></div>
+        <div class="tracks-container" id="tracksContainer">
+          <div class="playhead" id="playhead"></div>
+        </div>
+        <div id="emptyTimeline" class="empty-timeline">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><rect x="2" y="6" width="20" height="12" rx="2"/><line x1="12" y1="10" x2="12" y2="14"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+          <span>Spuren hinzufügen und Medien auf die Timeline ziehen</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── RIGHT: Properties ─── -->
+  <div class="panel-right">
+    <div class="panel-header">Eigenschaften</div>
+    <div class="props-section">
+      <div class="props-title">Projekt</div>
+      <div class="prop-row">
+        <span class="prop-label">Auflösung</span>
+        <select class="prop-input" id="projectRes" onchange="updateProjectSettings()">
+          <option value="3840x2160">4K UHD (3840×2160)</option>
+          <option value="1920x1080" selected>Full HD (1920×1080)</option>
+          <option value="1280x720">HD (1280×720)</option>
+          <option value="854x480">SD (854×480)</option>
+        </select>
+      </div>
+      <div class="prop-row">
+        <span class="prop-label">FPS</span>
+        <select class="prop-input" id="projectFPS" onchange="updateProjectSettings()">
+          <option value="60">60 fps</option>
+          <option value="30" selected>30 fps</option>
+          <option value="25">25 fps</option>
+          <option value="24">24 fps (Kino)</option>
+        </select>
+      </div>
+      <div class="prop-row">
+        <span class="prop-label">Qualität</span>
+        <span id="qualityBadge" class="quality-badge fhd">FHD 1080p</span>
+      </div>
+    </div>
+
+    <div class="props-section" id="clipPropsSection" style="display:none">
+      <div class="props-title">Ausgewählter Clip</div>
+      <div class="prop-row"><span class="prop-label">Name</span><span class="prop-value" id="clipPropName">—</span></div>
+      <div class="prop-row"><span class="prop-label">Dauer</span><span class="prop-value" id="clipPropDuration">—</span></div>
+      <div class="prop-row"><span class="prop-label">Start</span><span class="prop-value" id="clipPropStart">—</span></div>
+      <div class="slider-row">
+        <span class="prop-label">Lautstärke</span>
+        <input type="range" class="prop-slider" min="0" max="200" value="100" id="clipVolume" oninput="updateClipVolume(this.value)">
+        <span class="slider-val" id="clipVolumeVal">100%</span>
+      </div>
+      <div class="slider-row">
+        <span class="prop-label">Geschw.</span>
+        <input type="range" class="prop-slider" min="25" max="400" value="100" id="clipSpeed" oninput="updateClipSpeed(this.value)">
+        <span class="slider-val" id="clipSpeedVal">1.0×</span>
+      </div>
+    </div>
+
+    <div class="props-section">
+      <div class="props-title">Video-Anpassung</div>
+      <div class="slider-row">
+        <span class="prop-label">Helligkeit</span>
+        <input type="range" class="prop-slider" min="-100" max="100" value="0" id="adjBrightness" oninput="updateAdjustments()">
+        <span class="slider-val" id="adjBrightnessVal">0</span>
+      </div>
+      <div class="slider-row">
+        <span class="prop-label">Kontrast</span>
+        <input type="range" class="prop-slider" min="-100" max="100" value="0" id="adjContrast" oninput="updateAdjustments()">
+        <span class="slider-val" id="adjContrastVal">0</span>
+      </div>
+      <div class="slider-row">
+        <span class="prop-label">Sättigung</span>
+        <input type="range" class="prop-slider" min="-100" max="100" value="0" id="adjSaturation" oninput="updateAdjustments()">
+        <span class="slider-val" id="adjSaturationVal">0</span>
+      </div>
+    </div>
+
+    <div class="props-section">
+      <div class="props-title">Export-Info</div>
+      <div class="prop-row"><span class="prop-label">Gesamtdauer</span><span class="prop-value" id="totalDuration">00:00</span></div>
+      <div class="prop-row"><span class="prop-label">Spuren</span><span class="prop-value" id="totalTracks">0</span></div>
+      <div class="prop-row"><span class="prop-label">Clips</span><span class="prop-value" id="totalClips">0</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ EXPORT MODAL ═══════ -->
+<div class="modal-overlay" id="exportModal">
+  <div class="modal">
+    <div class="modal-title">EXPORT</div>
+    <div class="field"><label>Dateiname</label><input class="prop-input" type="text" id="exportFilename" value="Chopped_Meat_Export" placeholder="Dateinamen eingeben..."></div>
+    <div class="field"><label>Format</label>
+      <select class="prop-input" id="exportFormat">
+        <option value="mp4" selected>MP4 (H.264)</option>
+        <option value="webm">WebM (VP9)</option>
+      </select>
+    </div>
+    <div class="field"><label>Qualität</label>
+      <select class="prop-input" id="exportQuality">
+        <option value="high">Hoch (Beste Qualität)</option>
+        <option value="medium" selected>Mittel (Empfohlen)</option>
+        <option value="low">Niedrig (Kleine Datei)</option>
+      </select>
+    </div>
+    <div class="field"><label>Auflösung</label>
+      <select class="prop-input" id="exportResolution">
+        <option value="original">Projekteinstellung</option>
+        <option value="1920x1080">1920×1080 (Full HD)</option>
+        <option value="1280x720">1280×720 (HD)</option>
+        <option value="854x480">854×480 (SD)</option>
+      </select>
+    </div>
+    <div class="export-progress" id="exportProgress">
+      <div class="progress-track"><div class="progress-track-fill" id="exportProgressFill"></div></div>
+      <div class="progress-text" id="exportProgressText">Vorbereitung...</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeExportModal()">Abbrechen</button>
+      <button class="btn primary" id="exportBtn" onclick="startExport()">⬇ Exportieren</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ TOAST ═══════ -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
